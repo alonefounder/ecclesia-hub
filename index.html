@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ecclesia Hub — community communications with a real database</title>
+<meta name="description" content="Ecclesia Hub: member registry, announcements feed and a live query console over an in-browser database. Local-first, no accounts, no keys.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%231d3a2f'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='%23f3ead7' font-family='Georgia'>E</text></svg>">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="mark">E</span>
+    <div>
+      <h1>Ecclesia Hub</h1>
+      <p class="tag">Community communications with a real database</p>
+    </div>
+  </div>
+  <div class="topstats" id="topstats"></div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="feed" class="on">Announcements</button>
+  <button data-tab="members">Members</button>
+  <button data-tab="query">Query console</button>
+  <button data-tab="audit">Audit log</button>
+  <span class="spacer"></span>
+  <button id="btn-selfcheck" class="ghost">Run self-check</button>
+</nav>
+
+<main>
+  <!-- ANNOUNCEMENTS -->
+  <section id="tab-feed" class="panel on">
+    <div class="split">
+      <div class="col">
+        <h2>Feed</h2>
+        <div id="feed" class="feed"></div>
+      </div>
+      <div class="col side">
+        <h2>New announcement</h2>
+        <form id="post-form">
+          <label>Title <input id="post-title" maxlength="80" required placeholder="Clean-up day this Saturday"></label>
+          <label>Channel
+            <select id="post-channel">
+              <option value="general">general</option>
+              <option value="youth">youth</option>
+              <option value="prayer">prayer</option>
+              <option value="service">service</option>
+            </select>
+          </label>
+          <label>Message <textarea id="post-body" rows="4" required placeholder="What everyone needs to know…"></textarea></label>
+          <div class="row">
+            <label class="chk"><input type="checkbox" id="post-pin"> Pin to top</label>
+            <button type="submit" class="primary">Publish</button>
+          </div>
+        </form>
+        <div class="hint">Every write lands in the audit log and bumps the counters above.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MEMBERS -->
+  <section id="tab-members" class="panel">
+    <div class="split">
+      <div class="col">
+        <h2>Member registry</h2>
+        <div class="row tools">
+          <input id="member-search" placeholder="Search name, role, phone…">
+          <button id="btn-export-csv" class="ghost">Export CSV</button>
+        </div>
+        <table id="members-table">
+          <thead><tr><th data-sort="name">Name</th><th data-sort="role">Role</th><th data-sort="joined">Joined</th><th data-sort="phone">Phone</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="col side">
+        <h2 id="member-form-title">Add member</h2>
+        <form id="member-form">
+          <input type="hidden" id="member-id">
+          <label>Full name <input id="member-name" required maxlength="60" placeholder="Asha Bello"></label>
+          <label>Role
+            <select id="member-role">
+              <option>elder</option><option>member</option><option>youth</option><option>visitor</option><option>staff</option>
+            </select>
+          </label>
+          <label>Phone <input id="member-phone" maxlength="24" placeholder="+91 98…  (optional)"></label>
+          <label>Notes <input id="member-notes" maxlength="120" placeholder="Choir, leads the youth group… (optional)"></label>
+          <div class="row">
+            <button type="submit" class="primary">Save member</button>
+            <button type="button" id="member-clear" class="ghost">Clear</button>
+          </div>
+        </form>
+        <div class="hint">The registry is one table of the store — the query console reads it live.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUERY -->
+  <section id="tab-query" class="panel">
+    <h2>Query console</h2>
+    <p class="sub">A tiny SQL layer over the live store: <code>SELECT</code>, <code>COUNT(*)</code>, <code>WHERE</code> (=, ≠, comparisons, <code>CONTAINS</code>, <code>AND</code>), <code>ORDER BY</code>, <code>LIMIT</code>. Press Run (or Ctrl+Enter).</p>
+    <div class="qwrap">
+      <textarea id="q-input" rows="3" spellcheck="false">SELECT name, role FROM members WHERE role = 'elder' ORDER BY name</textarea>
+      <button id="q-run" class="primary">Run</button>
+    </div>
+    <div class="chips" id="q-chips"></div>
+    <div id="q-out"></div>
+  </section>
+
+  <!-- AUDIT -->
+  <section id="tab-audit" class="panel">
+    <div class="split">
+      <div class="col">
+        <h2>Audit log</h2>
+        <p class="sub">Every write, newest first. Nothing is edited silently.</p>
+        <div id="audit" class="audit"></div>
+      </div>
+      <div class="col side">
+        <h2>Data care</h2>
+        <p class="sub">The store lives in your browser (IndexedDB, localStorage fallback). No accounts, no servers, no keys.</p>
+        <div class="row">
+          <button id="btn-export-json" class="ghost">Export snapshot</button>
+          <button id="btn-import-json" class="ghost">Import snapshot</button>
+          <button id="btn-reseed" class="ghost">Reset demo data</button>
+        </div>
+        <input type="file" id="import-file" accept="application/json" hidden>
+        <div class="hint">Snapshot exports the full database: members, posts, audit.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<footer>Ecclesia Hub · local-first · works offline · #ECCLESIA #VIRTUALANUM #ECOPAY #ECOLANUM</footer>
+<script src="app.js"></script>
+</body>
+</html>
