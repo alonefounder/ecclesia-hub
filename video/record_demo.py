@@ -21,7 +21,9 @@ with sync_playwright() as p:
     pause(4)
     pg.screenshot(path=f"{SHOTS}/02-post.png")
     # pin it
-    pg.click("#feed article:first-child .pin, #feed article:first-child button")
+    pg.evaluate("""() => { const arts=[...document.querySelectorAll('#feed article')]; const a=arts.find(x=>x.textContent.includes('Youth camping trip')); if(a){a.querySelector('[data-unpin]').click();} } """)
+    pause(3)
+    pg.screenshot(path=f"{SHOTS}/02b-pinned.png")
     pause(3)
     # members tab: add member
     pg.click("#tabs button[data-tab='members']"); pause(3)
@@ -49,6 +51,7 @@ with sync_playwright() as p:
     pg.click("#btn-selfcheck"); pause(5)
     pg.screenshot(path=f"{SHOTS}/07-selfcheck.png")
     # exports
+    pg.click("#tabs button[data-tab='members']"); pause(2)
     pg.click("#btn-export-csv"); pause(4)
     pg.screenshot(path=f"{SHOTS}/08-export.png")
     ctx.close(); b.close()
