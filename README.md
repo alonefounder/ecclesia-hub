@@ -10,6 +10,7 @@ Ecclesia Hub does that in one page:
 - **Member registry** — add, edit, search, sort, delete. Export as CSV for the treasurer.
 - **Query console** — a tiny SQL layer over the live store: `SELECT`, `COUNT(*)`, `WHERE` (=, !=, comparisons, `CONTAINS`, `AND`), `ORDER BY`, `LIMIT`. Run a query and you see the database, not a claim about it.
 - **Audit log** — every write is recorded, newest first. Nothing is edited silently.
+- **Demo video** — https://vimeo.com/1258692095 (1:37 walkthrough: feed, publishing + pinning, member registry, live SQL console, audit log, self-checks, CSV export).
 - **Data care** — the store is IndexedDB (localStorage fallback): local-first, no accounts, no servers, no API keys. Export/import the full snapshot as JSON; reset to the demo seed in one click.
 
 ## Why a database theme, literally
