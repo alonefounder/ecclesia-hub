@@ -76,6 +76,7 @@ function tokenize(s){
     if (/[0-9-]/.test(c)) { let j = i; while (j < s.length && /[0-9.\-T:Z]/.test(s[j])) j++; out.push({ t: "num", v: s.slice(i, j) }); i = j; continue; }
     if (s.startsWith("!=", i) || s.startsWith(">=", i) || s.startsWith("<=", i)) { out.push({ t: "op", v: s.slice(i, i + 2) }); i += 2; continue; }
     if ("=<>".includes(c)) { out.push({ t: "op", v: c }); i++; continue; }
+    if (c === "*") { out.push({ t: "word", v: "*" }); i++; continue; }
     if (c === "(" || c === ")") { out.push({ t: "paren", v: c }); i++; continue; }
     if (c === ",") { out.push({ t: "comma", v: c }); i++; continue; }
     throw new Error("Unexpected character '" + c + "'");
@@ -91,8 +92,14 @@ function parseQuery(sql){
 
   expectWord("SELECT");
   const cols = [];
-  if (peek() && peek().t === "paren") { next(); expectWord("COUNT"); next(); expectWord("FROM") ? 0 : 0; p--; }
-  else {
+  let where = null, order = null, limit = null, count = false;
+  if (peek() && peek().t === "word" && peek().v.toUpperCase() === "COUNT"){
+    next();
+    const op = next(); if (!op || op.t !== "paren" || op.v !== "(") throw new Error("Expected ( after COUNT");
+    next(); // column or *
+    const cl = next(); if (!cl || cl.t !== "paren" || cl.v !== ")") throw new Error("Expected ) after COUNT(");
+    count = true;
+  } else {
     for (;;){
       const x = next(); if (!x || x.t !== "word") throw new Error("Expected a column name");
       cols.push(x.v);
@@ -102,7 +109,6 @@ function parseQuery(sql){
   }
   expectWord("FROM");
   const table = next(); if (!table || table.t !== "word") throw new Error("Expected a table name");
-  let where = null, order = null, limit = null, count = false;
 
   if (peek() && peek().t === "word" && peek().v.toUpperCase() === "WHERE"){
     next();
@@ -153,6 +159,7 @@ function runQuery(sql, tables){
   const q = parseQuery(sql);
   const rowsAll = tables[q.table];
   if (!rowsAll) throw new Error("Unknown table '" + q.table + "' (have: " + Object.keys(tables).join(", ") + ")");
+  q.cols = q.cols.flatMap(c => c === "*" ? Object.keys(rowsAll[0] || {}) : [c]);
   let rows = q.where ? rowsAll.filter(r => q.where.every(c => evalCond(r, c))) : rowsAll.slice();
   if (q.order) {
     rows.sort((a, b) => {
@@ -200,13 +207,16 @@ function toast(msg){ const t = $("#toast"); t.textContent = msg; t.hidden = fals
 function fmtWhen(iso){ const d = new Date(iso); return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 
+let lastChecks = null;
+
 function renderStats(){
   const a = DB.all;
   $("#topstats").innerHTML =
     `<div class="stat"><b>${a.members.length}</b><span>members</span></div>` +
     `<div class="stat"><b>${a.posts.length}</b><span>posts</span></div>` +
     `<div class="stat"><b>${a.audit.length}</b><span>audit rows</span></div>` +
-    `<div class="stat"><b>${DB.mode === "idb" ? "IndexedDB" : "localStorage"}</b><span>store</span></div>`;
+    `<div class="stat"><b>${DB.mode === "idb" ? "IndexedDB" : "localStorage"}</b><span>store</span></div>` +
+    (lastChecks ? `<div class="stat"><b class="${lastChecks.pass === lastChecks.total ? "ok" : ""}">${lastChecks.pass}/${lastChecks.total}</b><span>self-check</span></div>` : "");
 }
 
 function renderFeed(){
@@ -265,11 +275,11 @@ function runSelfChecks(tables){
 
   t("query: SELECT * works", () => runQuery("SELECT * FROM members", tables).rows.length === mems.length);
   t("query: projection narrows columns", () => runQuery("SELECT name FROM members LIMIT 1", tables).cols.length === 1);
-  t("query: WHERE equality", () => runQuery("SELECT * FROM members WHERE role = 'elder'", tables).rows.every(r => r[1] === "elder"));
+  t("query: WHERE equality", () => { const R = runQuery("SELECT * FROM members WHERE role = 'elder'", tables); const i = R.cols.indexOf("role"); return i >= 0 && R.rows.every(r => r[i] === "elder"); });
   const allRoles = new Set(mems.map(m => m.role));
   t("query: WHERE != returns complement", () => runQuery("SELECT * FROM members WHERE role != 'elder'", tables).rows.length === mems.filter(m => !allRoles.has("elder") || m.role !== "elder").length);
-  t("query: AND composes", () => runQuery("SELECT * FROM members WHERE role = 'member' AND notes = 'Choir'", tables).rows.every(r => r[1] === "member" && r[4] === "Choir"));
-  t("query: CONTAINS search", () => runQuery("SELECT * FROM members WHERE name CONTAINS 'a'", tables).rows.every(r => String(r[0]).toLowerCase().includes("a")));
+  t("query: AND composes", () => { const R = runQuery("SELECT name, role, notes FROM members WHERE role = 'member' AND notes = 'Choir'", tables); const ir = R.cols.indexOf("role"), iv = R.cols.indexOf("notes"); return ir >= 0 && iv >= 0 && R.rows.every(r => r[ir] === "member" && r[iv] === "Choir"); });
+  t("query: CONTAINS search", () => runQuery("SELECT name FROM members WHERE name CONTAINS 'a'", tables).rows.every(r => String(r[0]).toLowerCase().includes("a")));
   t("query: ORDER BY DESC sorts", () => {
     const r = runQuery("SELECT joined FROM members ORDER BY joined DESC LIMIT 3", tables).rows;
     return r[0][0] >= r[1][0] && r[1][0] >= r[2][0];
@@ -411,10 +421,6 @@ function wire(){
 (async function boot(){
   await DB.init(seed);
   wire();
+  lastChecks = runSelfChecks(DB.all);
   renderAll();
-  const checks = runSelfChecks(DB.all);
-  const badge = document.createElement("div");
-  badge.className = "stat"; badge.style.marginLeft = "8px";
-  badge.innerHTML = `<b class="${checks.pass === checks.total ? "ok" : ""}">${checks.pass}/${checks.total}</b><span>self-check</span>`;
-  $("#topstats").appendChild(badge);
 })();
